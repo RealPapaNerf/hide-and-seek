@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hide and seek</title>
+<meta name="description" content="Online 3D hide and seek. Host a game, share the code, and hide among giant furniture.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🙈</text></svg>">
+<style>
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0;overflow:hidden;background:#14261f;color:#fff;font:16px system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+[hidden]{display:none!important}
+#wrap{position:relative;height:100%}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+#ov{pointer-events:none}
+button,input,select{font:inherit;border:0;border-radius:12px;padding:.5rem .8rem;box-sizing:border-box}
+button{background:#ffcc33;color:#14261f;font-weight:700;cursor:pointer}
+button:disabled{opacity:.6}
+button.soft{background:#ffffff30;color:#fff}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#gear{position:absolute;top:8px;left:8px}
+#leave{position:absolute;top:8px;right:8px;background:#14261fcc;color:#fff}
+#code{position:absolute;top:8px;left:50%;transform:translateX(-50%);white-space:nowrap}
+#top{position:absolute;top:56px;left:16px;right:16px;text-align:center;font-weight:700;text-shadow:0 1px 3px #000,0 0 8px #0008;pointer-events:none}
+#menu{position:absolute;inset:0;margin:auto;width:min(340px,calc(100% - 32px));height:fit-content;max-height:calc(100% - 24px);overflow:auto;background:#14261fe8;border-radius:20px;padding:1.2rem;box-sizing:border-box;display:grid;gap:.7rem;z-index:1}
+#menu h1{margin:0;font-size:1.7rem;text-align:center}
+#menu label{display:grid;gap:.25rem;font-weight:600}
+#menu form{display:flex;gap:.5rem;align-items:end}
+#menu form label{flex:1}
+#menu input{width:100%}
+#ci{text-transform:uppercase;letter-spacing:.2em;font-weight:700}
+#note{margin:0;min-height:1.3em;text-align:center;color:#ffe08a}
+#lobby{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);display:grid;gap:.6rem;justify-items:center;width:min(340px,calc(100% - 32px))}
+#lobby label{display:flex;gap:.5rem;align-items:center;font-weight:700;text-shadow:0 1px 3px #000}
+#start{font-size:1.15rem;padding:.7rem 1.4rem}
+#set{position:absolute;top:56px;left:8px;width:210px;max-height:60%;overflow:auto;background:#fffe;color:#14261f;padding:.7rem;border-radius:14px;z-index:2}
+#set label{display:flex;justify-content:space-between;align-items:center;margin:.3rem 0}
+#set select,#set input{width:110px;border:1px solid #999;padding:.25rem}
+#pad,#jump{position:absolute;bottom:20px;border-radius:50%;background:#fff3}
+#pad{left:20px;width:120px;height:120px}
+#jump{right:20px;width:80px;height:80px;color:#fff;font-size:2rem}
+body.touch.play:not(.solo) #lobby{bottom:160px}
+body.solo #lobby{left:auto;right:8px;top:92px;bottom:auto;transform:none;width:auto;justify-items:end}
+body.solo #start{font-size:1rem;padding:.5rem .8rem}
+body.solo #role{background:#14261fcc}
+body:not(.touch.play) :is(#pad,#jump){display:none}
+</style>
+</head>
+<body>
+<div id="wrap">
+<canvas id="c"></canvas><canvas id="ov"></canvas>
+<div id="top" aria-live="polite"></div>
+<button id="gear" aria-label="Settings">⚙️</button>
+<button id="code" hidden></button>
+<button id="leave" hidden>Leave</button>
+<div id="set" hidden></div>
+<div id="menu">
+  <h1>Hide and seek</h1>
+  <label>Your name<input id="name" maxlength="12" autocomplete="off"></label>
+  <button id="host">Host a game</button>
+  <form id="jf"><label>Invite code<input id="ci" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD"></label><button id="go">Join</button></form>
+  <button id="solo" class="soft">Practice alone</button>
+  <p id="note" role="status"></p>
+</div>
+<div id="lobby" hidden>
+  <button id="role" class="soft" hidden></button>
+  <label id="maprow">Map <select id="map"></select></label>
+  <button id="start">Start game</button>
+</div>
+<div id="pad" aria-label="Move"></div><button id="jump" aria-label="Jump">↑</button>
+</div>
+<noscript>This game needs JavaScript.</noscript>
+<script src="vendor/three.min.js"></script>
+<script type="module" src="js/game.js"></script>
+</body>
+</html>
