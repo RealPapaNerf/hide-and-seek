@@ -29,7 +29,7 @@ let role='menu',code='',hostId=null,note='',joining=0,built='';
 let R=null,t0=0,caught=[],over='',pastSeekers=[];
 const players=new Map(); // id -> {n,a,x,y,z,f,k}, everyone in the room including you
 const p={x:0,y:0,z:0,vy:0,face:0,grounded:true};
-let yaw=0,pitch=.3,joy={x:0,y:0},keys={},jumped=false,held=false,last=performance.now(),sent=0,bodies={},drag=null,superJump=false;
+let yaw=0,pitch=.3,joy={x:0,y:0},keys={},jumped=false,held=false,last=performance.now(),sent=0,bodies={},drag=null,superJump=false,spec=null; // spec: where you are flying, once found
 const clock=()=>performance.now()/1000;
 const num=(v,m=500)=>Number.isFinite(+v)?Math.max(-m,Math.min(m,+v)):0;
 const cleanName=n=>String(n||'Player').slice(0,12)||'Player';
@@ -87,7 +87,7 @@ function begin(r,e=0,c=[],o=''){
   if(!r||!ROOMS[r.m]||!Array.isArray(r.ids)||!Array.isArray(r.names))return;
   R=r;t0=clock()-e;caught=Array.isArray(c)?c:[];over=o||'';
   for(const q of players.values())q.k=-1;
-  p.vy=0;p.y=0;p.face=yaw=0;pitch=.3;jumped=held=false;$('set').hidden=true;ui();
+  spec=null;p.vy=0;p.y=0;p.face=yaw=0;pitch=.3;jumped=held=false;$('set').hidden=true;ui();
 }
 $('host').onclick=host;
 $('jf').onsubmit=e=>{e.preventDefault();document.activeElement?.blur();join($('ci').value)};
@@ -131,7 +131,7 @@ pad.onpointerdown=pad.onpointermove=e=>{if(e.type==='pointerdown')pad.setPointer
 pad.onpointerup=pad.onpointercancel=()=>joy={x:0,y:0};
 $('jump').onpointerdown=()=>jumped=held=true;$('jump').onpointerup=$('jump').onpointercancel=$('jump').onpointerleave=()=>held=false;
 cv.onpointerdown=e=>{document.activeElement?.blur();cv.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY}};
-cv.onpointermove=e=>{if(drag?.id!==e.pointerId)return;yaw-=(e.clientX-drag.x)*.007;pitch=Math.max(-.5,Math.min(1.1,pitch+(e.clientY-drag.y)*.005));drag.x=e.clientX;drag.y=e.clientY};
+cv.onpointermove=e=>{if(drag?.id!==e.pointerId)return;yaw-=(e.clientX-drag.x)*.007;pitch=Math.max(spec?-1.4:-.5,Math.min(spec?1.4:1.1,pitch+(e.clientY-drag.y)*.005));drag.x=e.clientX;drag.y=e.clientY};
 cv.onpointerup=cv.onpointercancel=()=>drag=null;
 onkeydown=e=>{if(/INPUT|SELECT/.test(e.target.tagName))return;keys[e.code]=1;if(R&&(e.code==='Space'||e.code.startsWith('Arrow'))){e.preventDefault();if(e.code==='Space'&&!e.repeat)jumped=true}};
 onkeyup=e=>keys[e.code]=0;onblur=()=>{keys={};held=false};
@@ -167,6 +167,13 @@ function referee(){
 }
 setInterval(referee,66);
 
+// Spectators go where they look, through anything, but not out of the map.
+function fly(ix,iz,dt){
+  const v=(keys.ShiftLeft||keys.ShiftRight?24:12)*dt,c=Math.cos(pitch),lift=(held||keys.Space||keys.KeyE?1:0)-(keys.KeyQ?1:0),to=(n,a,b)=>Math.max(a,Math.min(b,n));
+  spec.x=to(spec.x+(ix*Math.cos(yaw)+iz*Math.sin(yaw)*c)*v,env.x0,env.x1);
+  spec.z=to(spec.z+(iz*Math.cos(yaw)*c-ix*Math.sin(yaw))*v,env.z0,env.z1);
+  spec.y=to(spec.y+(iz*Math.sin(pitch)+lift)*v,env.yard?-3.9:.4,env.yard?26:20);
+}
 function frame(now){
   requestAnimationFrame(frame);
   const dt=Math.min(.05,(now-last)/1000);last=now;
@@ -176,7 +183,7 @@ function frame(now){
   const id=net.myId,t=R?clock()-t0:0,playing=!!R&&R.ids.includes(id),seeker=playing&&!R.solo&&R.s===id,out=caught.includes(id);
   const left=R&&!R.solo?R.ids.filter(i=>i!==R.s&&!caught.includes(i)&&players.has(i)).length:0,s=Math.max(0,Math.ceil(END-t));
   const names=[...players.values()].map(q=>q.n).join(', ');
-  set('top',role==='menu'||role==='joining'?'':R?.solo?(p.wet?'Hold jump to swim up':'Practice on '+ROOMS[R.m].name)+(role==='host'&&players.size>1?' · '+(players.size-1)+' joined':''):!R?(role==='host'?(players.size<2?'Share your code to invite friends':players.size+' here: '+names):'Waiting for the host to start. '+players.size+' here: '+names):over?over:t<SPIN?'':!playing?'Round in progress. You’re in the next one.':t<SPIN+HIDE?(seeker?'You are the seeker. Wait ':'Hide! ')+Math.ceil(SPIN+HIDE-t)+'s':(out?'You were tagged!':seeker?'Go find them! You can jump really high.':'Stay hidden!')+' '+(s/60|0)+':'+String(s%60).padStart(2,'0')+' · '+left+' left');
+  set('top',role==='menu'||role==='joining'?'':R?.solo?(p.wet?'Hold jump to swim up':'Practice on '+ROOMS[R.m].name)+(role==='host'&&players.size>1?' · '+(players.size-1)+' joined':''):!R?(role==='host'?(players.size<2?'Share your code to invite friends':players.size+' here: '+names):'Waiting for the host to start. '+players.size+' here: '+names):over?over:t<SPIN?'':!playing?'Round in progress, you’re in the next one.'+(spec?' Fly around and watch!':''):t<SPIN+HIDE?(seeker?'You are the seeker. Wait ':'Hide! ')+Math.ceil(SPIN+HIDE-t)+'s':(out?'You were found! Fly around and watch.':seeker?'Go find them! You can jump really high.':'Stay hidden!')+' '+(s/60|0)+':'+String(s%60).padStart(2,'0')+' · '+left+' left');
   const want=R&&t>=SPIN?R.m:-1,key=want<0?'lobby':R.k+':'+R.m;
   if(key!==built){
     load(want,R?.seed);built=key;scene.background=new T.Color(env.sky);scene.fog=env.yard?new T.Fog(env.sky,60,170):null;
@@ -184,14 +191,18 @@ function frame(now){
     const c=sun.shadow.camera;Object.assign(c,env.yard?{left:-34,right:34,top:34,bottom:-34,far:110}:{left:-60,right:60,top:28,bottom:-28,far:90});c.updateProjectionMatrix();
     ren.shadowMap.needsUpdate=true;
   }
-  if(env.yard){const a=Math.round(p.x/4)*4,b=Math.round(p.z/4)*4;sun.position.set(a+22,45,b+20);sun.target.position.set(a,0,b)}else{sun.position.set(10,30,18);sun.target.position.set(0,0,0)}
+  if(env.yard){const o=spec||p,a=Math.round(o.x/4)*4,b=Math.round(o.z/4)*4;sun.position.set(a+22,45,b+20);sun.target.position.set(a,0,b)}else{sun.position.set(10,30,18);sun.target.position.set(0,0,0)}
   for(const k in bodies)bodies[k].used=false;
   ring.visible=false;
   const game=want>=0,blind=game&&seeker&&t<SPIN+HIDE&&!over;
-  if(game&&playing&&!over&&!out&&!blind){
+  // Found, or joined mid-round: fly. Starts just above where you were caught.
+  const flying=game&&!R.solo&&(out||!playing);
+  if(!flying)spec=null;else if(!spec){spec={x:p.x,y:p.y+2.5,z:p.z};drag=null}
+  if(flying||game&&playing&&!over&&!blind){
     let ix=joy.x+((keys.KeyD||keys.ArrowRight)?1:0)-((keys.KeyA||keys.ArrowLeft)?1:0),iz=joy.y+((keys.KeyS||keys.ArrowDown)?1:0)-((keys.KeyW||keys.ArrowUp)?1:0);
     const l=Math.max(1,Math.hypot(ix,iz));ix/=l;iz/=l;
-    step(p,{x:ix*Math.cos(yaw)+iz*Math.sin(yaw),z:iz*Math.cos(yaw)-ix*Math.sin(yaw),jump:jumped,hold:held||!!keys.Space},dt,seeker||R.solo&&superJump);
+    if(flying)fly(ix,iz,dt);
+    else step(p,{x:ix*Math.cos(yaw)+iz*Math.sin(yaw),z:iz*Math.cos(yaw)-ix*Math.sin(yaw),jump:jumped,hold:held||!!keys.Space},dt,seeker||R.solo&&superJump);
   }
   jumped=false;
   if(!game){const b=body('me',me.a);pose(b,0,0,0,Math.sin(now/1500)*.6);cam.position.set(0,1.6,3.6);cam.lookAt($('set').hidden?0:-.7,.9,0)}
@@ -202,9 +213,10 @@ function frame(now){
       else{const o=b.o.position,near=Math.hypot(o.x-q.x,o.y-q.y,o.z-q.z)<4,k=near?Math.min(1,dt*14):1;pose(b,o.x+(q.x-o.x)*k,o.y+(q.y-o.y)*k,o.z+(q.z-o.z)*k,q.f)}
       if(i===R.s){ring.visible=true;ring.position.set(b.o.position.x,b.o.position.y+.05,b.o.position.z)}}
     if(R.solo)pose(body('me',me.a),p.x,p.y,p.z,p.face);
+    if(spec){cam.position.set(spec.x,spec.y,spec.z);cam.lookAt(spec.x-Math.sin(yaw)*Math.cos(pitch),spec.y-Math.sin(pitch),spec.z-Math.cos(yaw)*Math.cos(pitch))}else{
     // third person: pull the camera in when furniture or a wall is in the way
     const ey=p.y+1.05,dx=Math.sin(yaw)*Math.cos(pitch),dy=Math.sin(pitch),dz=Math.cos(yaw)*Math.cos(pitch),far=Math.max(.3,reach(p.x,ey,p.z,dx,dy,dz,4.7)-.2);
-    cam.position.set(p.x+dx*far,Math.max(env.floor+.25,ey+dy*far),p.z+dz*far);cam.lookAt(p.x,ey,p.z);
+    cam.position.set(p.x+dx*far,Math.max(env.floor+.25,ey+dy*far),p.z+dz*far);cam.lookAt(p.x,ey,p.z)}
   }
   for(const k in bodies)if(!bodies[k].used){scene.remove(bodies[k].o);delete bodies[k]}
   if(role==='guest'&&game&&playing&&now-sent>60){sent=now;net.send({t:'p',p:[+p.x.toFixed(2),+p.y.toFixed(2),+p.z.toFixed(2),+p.face.toFixed(2),R.k]},hostId)}
@@ -218,4 +230,4 @@ const invited=cleanCode(new URLSearchParams(location.search).get('join'));
 if(invited.length===4){$('ci').value=invited;note='You’re invited to game '+invited+'. Set your name, then press Join.'}
 ui();
 // For tests/smoke.mjs.
-window.hs={T,p,ren,cam,scene,ROOMS,load,step,free,TALL,players,pickSeeker,get R(){return R},get caught(){return caught},get over(){return over},get code(){return code},get role(){return role},get note(){return note},get world(){return{env,hides,shelfRoutes,solids,ladders}},skip(s){t0-=s},look(a,b){yaw=a;pitch=b}};
+window.hs={T,myId:net.myId,p,ren,cam,scene,ROOMS,load,step,free,TALL,players,pickSeeker,get R(){return R},get caught(){return caught},get over(){return over},get code(){return code},get spec(){return spec},get role(){return role},get note(){return note},get world(){return{env,hides,shelfRoutes,solids,ladders}},skip(s){t0-=s},look(a,b){yaw=a;pitch=b}};

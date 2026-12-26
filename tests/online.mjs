@@ -1,7 +1,9 @@
 // Three separate browsers over the real public relays: host, join by code,
 // join by link, play a round, get tagged, leave.
+import fs from 'node:fs';
 import { start } from './serve.mjs';
 import assert from 'node:assert';
+fs.mkdirSync('tests/shots', { recursive: true });
 const { url, browser, stop } = await start(), errors = [];
 const open = async (name, q = '') => { const c = await browser.newContext({ viewport: { width: 900, height: 600 } }), p = await c.newPage(); p.on('pageerror', e => errors.push(name + ': ' + e.message)); await p.goto(url + q); await p.waitForFunction(() => window.hs); await p.fill('#name', name); return p; };
 const all = (ps, f, a) => Promise.all(ps.map(p => p.waitForFunction(f, a, { timeout: 45000 })));
@@ -25,6 +27,16 @@ try {
   await all(ps, () => hs.R); await A.evaluate(() => hs.skip(12)); await A.waitForTimeout(800);
   await Promise.all(ps.map(p => p.evaluate(() => { hs.p.x = 15; hs.p.z = 0; })));
   await A.evaluate(() => hs.skip(60)); await all(ps, () => /Seeker wins/.test(hs.over)); console.log('tagging and win: ok');
+  // The found ones can fly: forward while looking down-ish, up with Space, and never out of the map.
+  const sid = await A.evaluate(() => hs.R.s), seekerPage = (await Promise.all(ps.map(async p => [await p.evaluate(() => hs.myId), p]))).find(([i]) => i === sid)[1];
+  const F = ps.find(p => p !== seekerPage); assert.equal(await seekerPage.evaluate(() => hs.spec), null);
+  await F.evaluate(() => { document.activeElement.blur(); hs.look(0, 0); }); const s0 = await F.evaluate(() => ({ ...hs.spec })), body = await F.evaluate(() => ({ ...hs.p }));
+  await F.keyboard.down('KeyW'); await F.waitForTimeout(500); await F.keyboard.up('KeyW'); const s1 = await F.evaluate(() => ({ ...hs.spec })); assert(s1.z < s0.z - 2, 'forward');
+  await F.keyboard.down('Space'); await F.waitForTimeout(3500); await F.keyboard.up('Space'); const s2 = await F.evaluate(() => ({ ...hs.spec })); assert(s2.y > s1.y + 5 && s2.y <= 26, 'up');
+  await F.evaluate(() => hs.look(.3, .7)); await F.waitForTimeout(300); await F.screenshot({ path: 'tests/shots/spectate.png' });
+  assert.deepEqual(await F.evaluate(() => ({ ...hs.p })), body); console.log('spectating: ok');
+  // The next round puts them back on the ground.
+  await A.click('#start'); await all(ps, () => hs.spec === null && !hs.over); await A.evaluate(() => hs.skip(400)); await all(ps, () => hs.over);
   await B.click('#leave'); await A.waitForFunction(() => hs.players.size === 2); console.log('leaving: ok');
   await A.click('#leave'); await C.waitForFunction(() => hs.role === 'menu' && /host left/.test(hs.note)); console.log('host left message: ok');
   assert.deepEqual(errors, []); console.log('online: ok');
