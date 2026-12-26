@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hide and seek</title>
+<meta name="claude:search" content="A one-phone helper for playing hide and seek in real life. Set the number of hiders, run a hiding countdown, then tap each player as they are found while a seek timer runs.">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;box-sizing:border-box;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);--bg:#dff0d8;--ink:#173b2a;--card:#fff;--go:#ffcc33}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10261c;--ink:#e6f4df;--card:#1c3a2b}}
+:root[data-theme="dark"]{--bg:#10261c;--ink:#e6f4df;--card:#1c3a2b}
+body{margin:0;background:var(--bg);color:var(--ink);font:1.1rem Fredoka,system-ui,sans-serif;text-align:center}
+main{max-width:26rem;margin:auto;padding:2rem 1rem}
+h1{font-size:2rem}
+.big{font-size:7rem;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+label{display:flex;justify-content:space-between;align-items:center;background:var(--card);padding:1rem;border-radius:12px;margin:.6rem 0}
+input{font:inherit;width:5rem;text-align:center}
+button{font:600 1.2rem Fredoka,system-ui,sans-serif;border:0;border-radius:99px;padding:.9rem 1.4rem;margin:.4rem;background:var(--go);color:#173b2a;cursor:pointer}
+.p{background:var(--card);color:var(--ink)}
+.p.found{opacity:.5;text-decoration:line-through}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+const app=document.getElementById('app');
+let hiders=3,secs=30,timer;
+const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+function setup(){
+  clearInterval(timer);
+  app.innerHTML=`<h1>Hide and seek</h1>
+  <label>Hiders <input id="h" type="number" min="1" max="20" value="${hiders}"></label>
+  <label>Seconds to hide <input id="s" type="number" min="5" max="300" value="${secs}"></label>
+  <button id="go">Start counting</button>`;
+  go.onclick=()=>{
+    hiders=Math.min(20,Math.max(1,parseInt(h.value)||3));
+    secs=Math.min(300,Math.max(5,parseInt(s.value)||30));
+    count();
+  };
+}
+function count(){
+  const end=Date.now()+secs*1000;
+  app.innerHTML=`<h1>Seeker, close your eyes</h1><div class="big" id="n">${secs}</div><button id="x">Stop</button>`;
+  x.onclick=setup;
+  timer=setInterval(()=>{
+    const left=Math.ceil((end-Date.now())/1000);
+    if(left<=0){clearInterval(timer);navigator.vibrate?.(500);seek()}
+    else n.textContent=left;
+  },200);
+}
+function seek(){
+  const start=Date.now();let found=0;
+  app.innerHTML=`<h1>Ready or not, here I come!</h1><div class="big" id="t">0:00</div><p>Tap each player when you find them.</p><div id="list"></div><p id="msg"></p><button id="x">New game</button>`;
+  x.onclick=setup;
+  for(let i=1;i<=hiders;i++){
+    const b=document.createElement('button');
+    b.className='p';b.textContent='Player '+i;
+    b.onclick=()=>{
+      b.disabled=true;b.classList.add('found');
+      if(++found===hiders){clearInterval(timer);msg.textContent='Everyone found in '+t.textContent+'!'}
+    };
+    list.append(b);
+  }
+  timer=setInterval(()=>t.textContent=fmt(Math.floor((Date.now()-start)/1000)),200);
+}
+setup();
+</script>
+</body>
+</html>
